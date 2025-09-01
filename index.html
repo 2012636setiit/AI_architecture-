@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <div id="container">
+    <div id="sidebar">
+      <img src="assets/PNGS/image1.png" class="thumb" data-page="assets/IMAGES/image1.html">
+      <img src="assets/PNGS/image2.png" class="thumb" data-page="assets/IMAGES/image2.html">
+      <img src="assets/PNGS/image3.png" class="thumb" data-page="assets/IMAGES/image3.html">
+      <img src="assets/PNGS/image4.png" class="thumb" data-page="assets/IMAGES/image4.html">
+      <img src="assets/PNGS/image5.png" class="thumb" data-page="assets/IMAGES/image5.html">
+      <div>
+        <button class="add-btn">➕ Add Images</button>
+        <input type="file" id="fileInput" accept="image/*" multiple style="display:none">
+      </div>
+    </div>
+
+    <div id="viewer">
+      <iframe id="frame" src="assets/IMAGES/image1.html"></iframe>
+    </div>
+  </div>
+  <script src="script.js"></script>
+</body>
+
+</html>

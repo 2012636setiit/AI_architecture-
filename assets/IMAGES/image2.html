@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>3D Floor Plan</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            cursor: grab;
+        }
+
+        canvas:active {
+            cursor: grabbing;
+        }
+    </style>
+</head>
+
+<body>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+    <script type="module">
+        import { polygons } from "/polygons/image2-polygons.js";
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87ceeb);
+        const aspect = window.innerWidth / window.innerHeight;
+        const d = 90;
+        const camera = new THREE.OrthographicCamera(-d * aspect, d * aspect, d, -d, 1, 5000);
+        camera.up.set(0, 1, 0);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+        scene.add(new THREE.DirectionalLight(0xffffff, 0.8).position.set(300, 400, 300));
+        scene.add(new THREE.AmbientLight(0xc3b8a9));
+        const classColors = {
+            wall: 0xffffff,
+            window: 0x4A90E2,
+            door: 0x8B4513
+        };
+        const wallHeight = 18;
+        const wallThickness = 1;
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        polygons.forEach(poly => {
+            poly.points.forEach(([x, y]) => {
+                minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+                minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+            });
+        });
+        const centerX = (minX + maxX) / 2;
+        const centerY = (minY + maxY) / 2;
+        const scale = 0.06;
+
+        polygons.forEach(poly => {
+            const shape = new THREE.Shape();
+            poly.points.forEach(([x, y], i) => {
+                const sx = -(x - centerX) * scale;
+                const sy = (y - centerY) * scale;
+                if (i === 0) shape.moveTo(sx, sy); else shape.lineTo(sx, sy);
+            });
+
+            if (poly.label === "door") {
+                const doorWidth = Math.abs(poly.points[1][0] - poly.points[0][0]) * scale;
+                const doorHeight = wallHeight;
+                const doorDepth = 2;
+                const doorGeo = new THREE.BoxGeometry(doorWidth, doorHeight, doorDepth);
+                const doorMat = new THREE.MeshStandardMaterial({ color: 0x8B4513, roughness: 0.6, metalness: 0.1 });
+                const door = new THREE.Mesh(doorGeo, doorMat);
+                door.position.set(
+                    -(poly.points[0][0] - centerX) * scale + doorWidth / 2,
+                    doorHeight / 2,
+                    (poly.points[0][1] - centerY) * scale
+                );
+                scene.add(door);
+                const plankCount = 5;
+                for (let i = 0; i < plankCount; i++) {
+                    const plankGeo = new THREE.BoxGeometry(doorWidth / plankCount - 0.05, doorHeight, 0.2);
+                    const plankMat = new THREE.MeshStandardMaterial({ color: 0xA0522D + (i * 0x101010), roughness: 0.6, metalness: 0.05 });
+                    const plank = new THREE.Mesh(plankGeo, plankMat);
+                    plank.position.set(
+                        door.position.x - doorWidth / 2 + (i + 0.5) * (doorWidth / plankCount),
+                        doorHeight / 2,
+                        door.position.z + 0.9
+                    );
+                    scene.add(plank);
+                }
+                const frameGeo = new THREE.BoxGeometry(doorWidth + 0.5, doorHeight + 0.5, 1);
+                const frameMat = new THREE.MeshStandardMaterial({ color: 0x5A2D0C, roughness: 0.7, metalness: 0.05 });
+                const frame = new THREE.Mesh(frameGeo, frameMat);
+                frame.position.set(door.position.x, doorHeight / 2, door.position.z);
+                scene.add(frame);
+
+                const handleGeo = new THREE.CylinderGeometry(0.35, 0.35, 0.8, 16);
+                const handleMat = new THREE.MeshStandardMaterial({ color: 0xDDDDDD, roughness: 0.2, metalness: 1.0 });
+                const handle = new THREE.Mesh(handleGeo, handleMat);
+                handle.rotation.z = Math.PI / 2;
+                handle.position.set(door.position.x + doorWidth / 2 - 1, doorHeight / 2, door.position.z + 0.9);
+                scene.add(handle);
+
+                const keyholeGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.2, 12);
+                const keyholeMat = new THREE.MeshStandardMaterial({ color: 0x333333, metalness: 0.9, roughness: 0.3 });
+                const keyhole = new THREE.Mesh(keyholeGeo, keyholeMat);
+                keyhole.rotation.x = Math.PI / 2;
+                keyhole.position.set(door.position.x + doorWidth / 2 - 1, doorHeight / 2 - 2, door.position.z + 0.9);
+                scene.add(keyhole);
+
+            } else {
+
+                const extrudeSettings = { depth: wallHeight, bevelEnabled: false };
+                const geometry = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+                const color = classColors[poly.label] || 0xe69138;
+                const opacity = (poly.label === "window") ? 0.5 : 1.0;
+                const material = new THREE.MeshPhongMaterial({ color, transparent: opacity < 1, opacity });
+                const mesh = new THREE.Mesh(geometry, material);
+                mesh.rotation.x = -Math.PI / 2;
+                mesh.position.y = 0;
+                mesh.scale.z = (poly.label === "wall") ? wallThickness : 1;
+                scene.add(mesh);
+            }
+        });
+        const groundSize = (Math.max(maxX - minX, maxY - minY)) * scale * 1.9;
+        const ground = new THREE.Mesh(
+            new THREE.PlaneGeometry(groundSize, groundSize),
+            new THREE.MeshPhongMaterial({ color: 0xdeb887, side: THREE.DoubleSide })
+        );
+        ground.rotation.x = -Math.PI / 2;
+        scene.add(ground);
+        const target = new THREE.Vector3(0, 0, 0);
+        let theta = -Math.PI / 4, phi = Math.PI / 3, radius = 400;
+        const spherical = new THREE.Spherical(radius, phi, theta);
+        let isDragging = false, prevX = 0, prevY = 0;
+
+        renderer.domElement.addEventListener('mousedown', e => { isDragging = true; prevX = e.clientX; prevY = e.clientY; });
+        renderer.domElement.addEventListener('mouseup', () => { isDragging = false; });
+        renderer.domElement.addEventListener('mouseleave', () => { isDragging = false; });
+        renderer.domElement.addEventListener('mousemove', e => {
+            if (!isDragging) return;
+            const dx = e.clientX - prevX, dy = e.clientY - prevY;
+            theta -= dx * 0.01; phi -= dy * 0.01;
+            phi = Math.max(0.15, Math.min(Math.PI - 0.15, phi));
+            prevX = e.clientX; prevY = e.clientY;
+        });
+        renderer.domElement.addEventListener('wheel', e => {
+            e.preventDefault();
+            const zoomSpeed = 0.1;
+            camera.zoom = e.deltaY < 0 ? Math.min(camera.zoom + zoomSpeed, 6) : Math.max(camera.zoom - zoomSpeed, 0.3);
+            camera.updateProjectionMatrix();
+        }, { passive: false });
+
+        function animate() {
+            requestAnimationFrame(animate);
+            spherical.radius = radius; spherical.theta = theta; spherical.phi = phi;
+            camera.position.setFromSpherical(spherical);
+            camera.lookAt(target);
+            renderer.render(scene, camera);
+        }
+        animate();
+        window.addEventListener('resize', () => {
+            const aspect = window.innerWidth / window.innerHeight;
+            camera.left = -d * aspect; camera.right = d * aspect; camera.top = d; camera.bottom = -d;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+
+</html>
